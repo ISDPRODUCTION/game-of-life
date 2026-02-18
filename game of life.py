@@ -1,141 +1,136 @@
 import numpy as np
-import matplotlib.pyplot as plt
-import matplotlib.animation as animation
-from matplotlib.colors import ListedColormap
+import time
+import os
 
-class GameOfLife:
-    def __init__(self, rows=50, cols=50):
+
+def bersihkan_layar():
+    os.system('cls' if os.name == 'nt' else 'clear')
+
+
+class KehidupanConway:
+    def __init__(self, tinggi=25, lebar=50):
         """
-        Inisialisasi Game of Life
-        
+        Membuat papan simulasi baru.
+
         Parameters:
-        rows: jumlah baris grid
-        cols: jumlah kolom grid
+        tinggi : jumlah baris pada papan
+        lebar  : jumlah kolom pada papan
         """
-        self.rows = rows
-        self.cols = cols
-        self.grid = np.zeros((rows, cols), dtype=int)
-        
-    def set_pattern(self, pattern, position=(0, 0)):
+        self.tinggi = tinggi
+        self.lebar = lebar
+        self.papan = np.zeros((tinggi, lebar), dtype=int)
+
+    def tempel_pola(self, pola, titik_awal=(0, 0)):
         """
-        Menempatkan pola pada grid
-        
+        Menempelkan sebuah pola ke papan di posisi tertentu.
+
         Parameters:
-        pattern: array 2D dari pola yang ingin ditempatkan
-        position: tuple (row, col) untuk posisi kiri atas pola
+        pola       : array 2D berisi pola sel
+        titik_awal : tuple (baris, kolom) sebagai posisi kiri atas pola
         """
-        rows, cols = pattern.shape
-        r, c = position
-        self.grid[r:r+rows, c:c+cols] = pattern
-        
-    def random_pattern(self, density=0.3):
+        h, w = pola.shape
+        b, k = titik_awal
+        self.papan[b:b+h, k:k+w] = pola
+
+    def isi_acak(self, kepadatan=0.3):
         """
-        Membuat pola acak
-        
+        Mengisi papan dengan sel hidup secara acak.
+
         Parameters:
-        density: kepadatan sel hidup (0.0 - 1.0)
+        kepadatan : proporsi sel yang hidup (antara 0.0 dan 1.0)
         """
-        self.grid = np.random.choice([0, 1], size=(self.rows, self.cols), 
-                                     p=[1-density, density])
-        
-    def count_neighbors(self, row, col):
+        self.papan = np.random.choice(
+            [0, 1],
+            size=(self.tinggi, self.lebar),
+            p=[1 - kepadatan, kepadatan]
+        )
+
+    def hitung_tetangga(self, baris, kolom):
         """
-        Menghitung jumlah tetangga hidup di sekitar sel
+        Menghitung jumlah sel hidup di sekitar satu sel (batas melingkar).
         """
-        # Menghitung tetangga dengan mempertimbangkan batas grid
-        count = 0
-        for i in range(-1, 2):
-            for j in range(-1, 2):
-                if i == 0 and j == 0:
+        total = 0
+        for db in range(-1, 2):
+            for dk in range(-1, 2):
+                if db == 0 and dk == 0:
                     continue
-                r = (row + i) % self.rows
-                c = (col + j) % self.cols
-                count += self.grid[r, c]
-        return count
-    
-    def next_generation(self):
+                b = (baris + db) % self.tinggi
+                k = (kolom + dk) % self.lebar
+                total += self.papan[b, k]
+        return total
+
+    def langkah_berikutnya(self):
         """
-        Menghitung generasi berikutnya berdasarkan aturan Game of Life
+        Memperbarui papan ke generasi berikutnya sesuai aturan Conway.
         """
-        new_grid = np.zeros((self.rows, self.cols), dtype=int)
-        
-        for i in range(self.rows):
-            for j in range(self.cols):
-                neighbors = self.count_neighbors(i, j)
-                
-                # Aturan 1: Sel hidup dengan 2-3 tetangga tetap hidup
-                if self.grid[i, j] == 1 and neighbors in [2, 3]:
-                    new_grid[i, j] = 1
-                
-                # Aturan 2 & 3: Sel hidup dengan <2 atau >3 tetangga mati
-                # (sudah dihandle karena default new_grid adalah 0)
-                
-                # Aturan 4: Sel mati dengan tepat 3 tetangga menjadi hidup
-                elif self.grid[i, j] == 0 and neighbors == 3:
-                    new_grid[i, j] = 1
-        
-        self.grid = new_grid
-        
-    def run_interactive(self, generations=100, interval=200):
+        papan_baru = np.zeros((self.tinggi, self.lebar), dtype=int)
+
+        for b in range(self.tinggi):
+            for k in range(self.lebar):
+                n = self.hitung_tetangga(b, k)
+
+                if self.papan[b, k] == 1 and n in (2, 3):
+                    papan_baru[b, k] = 1
+                elif self.papan[b, k] == 0 and n == 3:
+                    papan_baru[b, k] = 1
+
+        self.papan = papan_baru
+
+    def tampilkan_konsol(self, generasi=None):
         """
-        Menjalankan simulasi dengan visualisasi animasi
-        
+        Menampilkan isi papan ke terminal.
+        """
+        judul = f"Conway's Game of Life"
+        if generasi is not None:
+            judul += f" — Generasi {generasi}"
+
+        garis = "═" * (self.lebar * 2 + 2)
+        print(judul.center(self.lebar * 2 + 2))
+        print(garis)
+
+        for baris in self.papan:
+            print('║' + ' '.join(['■' if sel else ' ' for sel in baris]) + '║')
+
+        print(garis)
+        print(f"  Ukuran papan: {self.tinggi} x {self.lebar}  |  "
+              f"Sel hidup: {int(self.papan.sum())}")
+
+    def jalankan_terminal(self, maks_generasi=100, jeda_detik=0.15):
+        """
+        Menjalankan simulasi langsung di terminal dengan animasi teks.
+
         Parameters:
-        generations: jumlah generasi maksimum
-        interval: delay antar frame dalam milidetik
+        maks_generasi : batas jumlah generasi
+        jeda_detik    : jeda waktu antar generasi (dalam detik)
         """
-        fig, ax = plt.subplots(figsize=(10, 10))
-        
-        # Colormap: putih untuk mati, hitam untuk hidup
-        cmap = ListedColormap(['white', 'black'])
-        
-        img = ax.imshow(self.grid, cmap=cmap, interpolation='nearest')
-        ax.set_xticks([])
-        ax.set_yticks([])
-        ax.set_title('Conway\'s Game of Life - Generasi 0')
-        
-        generation_count = [0]
-        
-        def update(frame):
-            self.next_generation()
-            img.set_array(self.grid)
-            generation_count[0] += 1
-            ax.set_title(f'Conway\'s Game of Life - Generasi {generation_count[0]}')
-            return [img]
-        
-        anim = animation.FuncAnimation(fig, update, frames=generations,
-                                      interval=interval, blit=True, repeat=False)
-        plt.show()
-        
-    def print_grid(self):
-        """
-        Mencetak grid ke console
-        """
-        for row in self.grid:
-            print(' '.join(['■' if cell else '·' for cell in row]))
-        print()
+        for gen in range(maks_generasi + 1):
+            bersihkan_layar()
+            self.tampilkan_konsol(generasi=gen)
+            print("\n  Tekan Ctrl+C untuk berhenti.")
+
+            if gen < maks_generasi:
+                time.sleep(jeda_detik)
+                self.langkah_berikutnya()
 
 
-# ========== POLA-POLA TERKENAL ==========
+# ========== KOLEKSI POLA ==========
 
-# Pola stabil (Still lifes)
-BLOCK = np.array([
+BLOK = np.array([
     [1, 1],
     [1, 1]
 ])
 
-BEEHIVE = np.array([
+SARANG_LEBAH = np.array([
     [0, 1, 1, 0],
     [1, 0, 0, 1],
     [0, 1, 1, 0]
 ])
 
-# Pola osilator (Oscillators)
-BLINKER = np.array([
+BERKEDIP = np.array([
     [1, 1, 1]
 ])
 
-TOAD = np.array([
+KODOK = np.array([
     [0, 1, 1, 1],
     [1, 1, 1, 0]
 ])
@@ -156,28 +151,26 @@ PULSAR = np.array([
     [0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0]
 ])
 
-# Pola bergerak (Spaceships)
-GLIDER = np.array([
+PELUNCUR = np.array([
     [0, 1, 0],
     [0, 0, 1],
     [1, 1, 1]
 ])
 
-LWSS = np.array([  # Lightweight Spaceship
+KAPAL_RINGAN = np.array([
     [0, 1, 0, 0, 1],
     [1, 0, 0, 0, 0],
     [1, 0, 0, 0, 1],
     [1, 1, 1, 1, 0]
 ])
 
-# Pola dari contoh di soal
-EXAMPLE_1 = np.array([
+CONTOH_1 = np.array([
     [0, 1, 0],
     [0, 1, 0],
     [0, 1, 0]
 ])
 
-EXAMPLE_STABLE = np.array([
+CONTOH_STABIL = np.array([
     [0, 1, 1, 0],
     [1, 0, 0, 1],
     [1, 0, 0, 1],
@@ -185,91 +178,86 @@ EXAMPLE_STABLE = np.array([
 ])
 
 
-# ========== CONTOH PENGGUNAAN ==========
+# ========== FUNGSI DEMO ==========
 
-def demo_1():
-    """Demo 1: Pola acak"""
-    print("Demo 1: Pola Acak")
-    game = GameOfLife(50, 50)
-    game.random_pattern(density=0.3)
-    game.run_interactive(generations=200, interval=100)
+def demo_acak():
+    print("Demo: Pola Acak")
+    sim = KehidupanConway(25, 60)
+    sim.isi_acak(kepadatan=0.3)
+    sim.jalankan_terminal(maks_generasi=200, jeda_detik=0.1)
 
-def demo_2():
-    """Demo 2: Glider - pola yang bergerak"""
-    print("Demo 2: Glider (Pola Bergerak)")
-    game = GameOfLife(30, 30)
-    game.set_pattern(GLIDER, position=(5, 5))
-    game.run_interactive(generations=100, interval=200)
+def demo_peluncur():
+    print("Demo: Peluncur / Glider")
+    sim = KehidupanConway(25, 50)
+    sim.tempel_pola(PELUNCUR, titik_awal=(2, 2))
+    sim.jalankan_terminal(maks_generasi=100, jeda_detik=0.2)
 
-def demo_3():
-    """Demo 3: Pulsar - osilator periodik"""
-    print("Demo 3: Pulsar (Osilator)")
-    game = GameOfLife(40, 40)
-    game.set_pattern(PULSAR, position=(13, 13))
-    game.run_interactive(generations=50, interval=300)
+def demo_pulsar():
+    print("Demo: Pulsar (Osilator)")
+    sim = KehidupanConway(25, 40)
+    sim.tempel_pola(PULSAR, titik_awal=(6, 13))
+    sim.jalankan_terminal(maks_generasi=50, jeda_detik=0.3)
 
-def demo_4():
-    """Demo 4: Multiple patterns"""
-    print("Demo 4: Berbagai Pola")
-    game = GameOfLife(60, 60)
-    game.set_pattern(GLIDER, position=(5, 5))
-    game.set_pattern(BLINKER, position=(20, 20))
-    game.set_pattern(BLOCK, position=(40, 40))
-    game.set_pattern(TOAD, position=(30, 15))
-    game.run_interactive(generations=150, interval=150)
+def demo_campuran():
+    print("Demo: Berbagai Pola Sekaligus")
+    sim = KehidupanConway(30, 60)
+    sim.tempel_pola(PELUNCUR,  titik_awal=(2, 2))
+    sim.tempel_pola(BERKEDIP,  titik_awal=(10, 20))
+    sim.tempel_pola(BLOK,      titik_awal=(20, 40))
+    sim.tempel_pola(KODOK,     titik_awal=(15, 10))
+    sim.jalankan_terminal(maks_generasi=150, jeda_detik=0.15)
 
-def demo_5():
-    """Demo 5: Contoh dari soal"""
-    print("Demo 5: Contoh dari Soal")
-    game = GameOfLife(20, 20)
-    game.set_pattern(EXAMPLE_1, position=(8, 8))
-    
-    print("Generasi 0:")
-    game.print_grid()
-    
-    game.next_generation()
-    print("Generasi 1:")
-    game.print_grid()
-    
-    game.next_generation()
-    print("Generasi 2:")
-    game.print_grid()
+def demo_soal():
+    print("Demo: Contoh dari Soal (step-by-step)")
+    sim = KehidupanConway(10, 15)
+    sim.tempel_pola(CONTOH_1, titik_awal=(3, 6))
 
-def demo_6():
-    """Demo 6: Pola stabil dari soal"""
-    print("Demo 6: Pola Stabil")
-    game = GameOfLife(20, 20)
-    game.set_pattern(EXAMPLE_STABLE, position=(8, 8))
-    game.run_interactive(generations=30, interval=500)
+    for gen in range(3):
+        bersihkan_layar()
+        sim.tampilkan_konsol(generasi=gen)
+        input("\n  Tekan Enter untuk lanjut ke generasi berikutnya...")
+        sim.langkah_berikutnya()
 
+def demo_stabil():
+    print("Demo: Pola Stabil dari Soal")
+    sim = KehidupanConway(15, 20)
+    sim.tempel_pola(CONTOH_STABIL, titik_awal=(5, 8))
+    sim.jalankan_terminal(maks_generasi=30, jeda_detik=0.5)
+
+
+# ========== TITIK MASUK PROGRAM ==========
 
 if __name__ == "__main__":
-    print("=" * 60)
-    print("CONWAY'S GAME OF LIFE")
-    print("=" * 60)
-    print("\nPilih demo yang ingin dijalankan:")
-    print("1. Pola Acak")
-    print("2. Glider (Pola Bergerak)")
-    print("3. Pulsar (Osilator)")
-    print("4. Berbagai Pola Sekaligus")
-    print("5. Contoh dari Soal (Console)")
-    print("6. Pola Stabil dari Soal")
+    bersihkan_layar()
+    print("=" * 50)
+    print("       CONWAY'S GAME OF LIFE — TERMINAL")
+    print("=" * 50)
     print()
-    
-    choice = input("Pilihan (1-6): ")
-    
-    if choice == '1':
-        demo_1()
-    elif choice == '2':
-        demo_2()
-    elif choice == '3':
-        demo_3()
-    elif choice == '4':
-        demo_4()
-    elif choice == '5':
-        demo_5()
-    elif choice == '6':
-        demo_6()
-    else:
-        print("Pilihan tidak valid. Menjalankan demo pola acak...")
-        demo_1()
+    print("  1. Pola Acak")
+    print("  2. Peluncur / Glider")
+    print("  3. Pulsar (Osilator)")
+    print("  4. Berbagai Pola Sekaligus")
+    print("  5. Contoh dari Soal (step-by-step)")
+    print("  6. Pola Stabil dari Soal")
+    print()
+
+    pilihan = input("  Masukkan pilihan (1–6): ").strip()
+
+    menu = {
+        '1': demo_acak,
+        '2': demo_peluncur,
+        '3': demo_pulsar,
+        '4': demo_campuran,
+        '5': demo_soal,
+        '6': demo_stabil,
+    }
+
+    aksi = menu.get(pilihan)
+    try:
+        if aksi:
+            aksi()
+        else:
+            print("  Pilihan tidak dikenali. Menjalankan pola acak...")
+            demo_acak()
+    except KeyboardInterrupt:
+        print("\n\n  Simulasi dihentikan. Sampai jumpa!")
